@@ -32,23 +32,20 @@ test('Out-of-Stock Product Validation', async ({ page }) => {
   await homePage.clickShopNow();
   await expect(page.getByRole('navigation', { name: 'Site Navigation' })).toBeVisible();
 
+  // Search product - method now waits for results to load
   await homePage.searchProduct(TestData.products.outOfStock.name);
   await expect(page.getByRole('navigation', { name: 'Site Navigation' })).toBeVisible();
 
-  // Wait for search results to load
-  await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
-
-  // Validate out-of-stock message appears
-  await expect(page.getByText(TestData.messages.outOfStock)).toBeVisible({ timeout: 15000 });
+  // Validate out-of-stock message appears (using auto-waiting, no explicit timeout)
+  await expect(page.getByText(TestData.messages.outOfStock)).toBeVisible();
 
   // Validate that "Add to cart" button is disabled or not available for out-of-stock product
+  // isOutOfStock() now waits for page to load before checking
   const isOutOfStock = await productPage.isOutOfStock();
   expect(isOutOfStock).toBeTruthy();
 });
 
 test('Session Isolation - Cart Independence', async ({ browser }) => {
-  test.setTimeout(120000); // Increase timeout to 120 seconds for multiple contexts
-  
   // Create two separate browser contexts for session isolation
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
@@ -63,6 +60,7 @@ test('Session Isolation - Cart Independence', async ({ browser }) => {
     const cartPageB = new CartPage(pageB);
 
     // 1. Add in-stock product to cart in context B
+    // All methods now use conditional waits instead of explicit timeouts
     await homePageB.navigate();
     await expect(pageB.getByRole('navigation', { name: 'Site Navigation' })).toBeVisible();
 
@@ -72,9 +70,11 @@ test('Session Isolation - Cart Independence', async ({ browser }) => {
     await homePageB.searchProduct(TestData.products.inStock.name);
     await expect(pageB.getByRole('navigation', { name: 'Site Navigation' })).toBeVisible();
 
+    // addToCart() now waits for cart update confirmation
     await productPageB.addToCart();
     await expect(pageB.getByRole('navigation', { name: 'Site Navigation' })).toBeVisible();
 
+    // viewCart() now waits for cart page to load
     await productPageB.viewCart();
 
     // Get cart count/total for context B - check if cart has items
@@ -96,9 +96,11 @@ test('Session Isolation - Cart Independence', async ({ browser }) => {
     await homePageA.searchProduct(TestData.products.inStock.name);
     await expect(pageA.getByRole('navigation', { name: 'Site Navigation' })).toBeVisible();
 
+    // addToCart() now waits for cart update confirmation
     await productPageA.addToCart();
     await expect(pageA.getByRole('navigation', { name: 'Site Navigation' })).toBeVisible();
 
+    // viewCart() now waits for cart page to load
     await productPageA.viewCart();
 
     // Get cart count/total for context A - check if cart has items
@@ -110,12 +112,14 @@ test('Session Isolation - Cart Independence', async ({ browser }) => {
     expect(isEmptyB).toBeFalsy();
 
     // 4. Remove item in context A
+    // removeItemByProductName() now waits for removal to complete
     await cartPageA.removeItemByProductName(TestData.products.inStock.name);
 
     // Navigate to cart page to verify it's empty
+    // navigate() now waits for cart page to load
     await cartPageA.navigate();
 
-    // Assert cart is empty
+    // Assert cart is empty (uses auto-waiting)
     await cartPageA.verifyEmptyCart();
 
     // 5. Verify context B cart still has items (unchanged)

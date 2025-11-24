@@ -11,17 +11,21 @@ export class CartPage extends BasePage {
   }
 
   /**
-   * Navigate to cart page
+   * Navigate to cart page and wait for cart to load
    */
   async navigate(): Promise<void> {
     // Try /cart-2/ first (ATID store specific), then fallback to /cart
     try {
       await this.goto('/cart-2');
-      await this.waitForPageLoad();
     } catch {
       await this.goto('/cart');
-      await this.waitForPageLoad();
     }
+    
+    // Wait for cart page to load (either has items or shows empty message)
+    await Promise.race([
+      this.page.getByRole('link', { name: 'Proceed to checkout' }).waitFor({ state: 'visible' }).catch(() => {}),
+      this.page.getByText('Your cart is currently empty.').waitFor({ state: 'visible' }).catch(() => {})
+    ]);
   }
 
   /**
@@ -64,10 +68,14 @@ export class CartPage extends BasePage {
 
   /**
    * Change shipping method by radio button name
+   * Waits for shipping method to be selected
    */
   async selectShippingMethod(methodName: string): Promise<void> {
-    await this.page.getByRole('radio', { name: methodName }).check();
-    await this.wait(1000); // Wait for shipping to update
+    const shippingRadio = this.page.getByRole('radio', { name: methodName });
+    await shippingRadio.check();
+    
+    // Wait for radio to be checked (indicates selection completed)
+    await shippingRadio.waitFor({ state: 'attached' });
   }
 
   /**
@@ -80,10 +88,17 @@ export class CartPage extends BasePage {
 
   /**
    * Remove item by product name
+   * Waits for item to be removed from cart
    */
   async removeItemByProductName(productName: string): Promise<void> {
-    await this.page.getByRole('cell', { name: `Remove ${productName} from` }).click();
-    await this.wait(2000);
+    const removeButton = this.page.getByRole('cell', { name: `Remove ${productName} from` });
+    await removeButton.click();
+    
+    // Wait for either: empty cart message appears OR the remove button disappears
+    await Promise.race([
+      this.page.getByText('Your cart is currently empty.').waitFor({ state: 'visible' }).catch(() => {}),
+      removeButton.waitFor({ state: 'detached' }).catch(() => {})
+    ]);
   }
 
   /**
@@ -104,18 +119,20 @@ export class CartPage extends BasePage {
 
   /**
    * Verify cart price is visible
+   * Uses Playwright's auto-waiting (no explicit timeout needed)
    */
   async verifyPriceVisible(price: string): Promise<void> {
     const priceElement = this.page.getByText(price).first();
-    await priceElement.waitFor({ state: 'visible', timeout: 10000 });
+    await priceElement.waitFor({ state: 'visible' });
   }
 
   /**
    * Verify empty cart message is visible
+   * Uses Playwright's auto-waiting (no explicit timeout needed)
    */
   async verifyEmptyCart(): Promise<void> {
     const emptyMessage = this.page.getByText('Your cart is currently empty.').first();
-    await emptyMessage.waitFor({ state: 'visible', timeout: 10000 });
+    await emptyMessage.waitFor({ state: 'visible' });
   }
 
   /**

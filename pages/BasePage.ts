@@ -22,9 +22,10 @@ export class BasePage {
 
   /**
    * Wait for page to load completely
+   * Uses smart waiting with fallback to avoid timeouts
    */
   async waitForPageLoad(): Promise<void> {
-    await this.page.waitForLoadState('networkidle');
+    await this.waitForNetworkIdle();
   }
 
   /**
@@ -64,10 +65,34 @@ export class BasePage {
   }
 
   /**
-   * Wait for a specific amount of time
+   * Wait for a specific amount of time (use sparingly, prefer conditional waits)
    */
   async wait(timeout: number): Promise<void> {
     await this.page.waitForTimeout(timeout);
+  }
+
+  /**
+   * Wait for navigation to complete by waiting for specific element
+   */
+  async waitForNavigationComplete(selector: Locator): Promise<void> {
+    await selector.waitFor({ state: 'visible' });
+  }
+
+  /**
+   * Wait for element to be in a specific state (visible, hidden, attached, detached)
+   */
+  async waitForElementState(selector: Locator, state: 'visible' | 'hidden' | 'attached' | 'detached'): Promise<void> {
+    await selector.waitFor({ state });
+  }
+
+  /**
+   * Wait for network to be idle (with fallback)
+   */
+  async waitForNetworkIdle(timeout: number = 10000): Promise<void> {
+    await this.page.waitForLoadState('networkidle', { timeout }).catch(() => {
+      // Fallback: if networkidle times out, just wait for domcontentloaded
+      return this.page.waitForLoadState('domcontentloaded');
+    });
   }
 }
 

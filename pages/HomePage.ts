@@ -27,13 +27,20 @@ export class HomePage extends BasePage {
   }
 
   /**
-   * Search for a product
+   * Search for a product and wait for results
    */
   async searchProduct(searchTerm: string): Promise<void> {
-    await this.page.getByPlaceholder('Search products…').click();
-    await this.page.getByPlaceholder('Search products…').fill(searchTerm);
+    const searchInput = this.page.getByPlaceholder('Search products…');
+    await searchInput.click();
+    await searchInput.fill(searchTerm);
     await this.page.getByRole('button', { name: 'Search' }).click();
-    await this.waitForPageLoad();
+    
+    // Wait for search results to load (either product found or out of stock message)
+    await Promise.race([
+      this.page.getByRole('button', { name: 'Add to cart' }).waitFor({ state: 'visible' }).catch(() => {}),
+      this.page.getByText('Out of stock').waitFor({ state: 'visible' }).catch(() => {}),
+      this.page.getByRole('heading', { level: 1 }).waitFor({ state: 'visible' }).catch(() => {})
+    ]);
   }
 
   /**
